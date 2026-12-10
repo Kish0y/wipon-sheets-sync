@@ -24,6 +24,11 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Код только читаем. actions: write нужен последнему шагу,
+    # который не даёт GitHub выключить расписание.
+    permissions:
+      contents: read
+      actions: write
 
     steps:
       - name: Забрать код из репозитория
@@ -145,3 +150,15 @@ jobs:
           name: sync-log
           path: sync.log
           retention-days: 7
+
+      - name: Не дать GitHub выключить расписание
+        # В публичном репозитории GitHub сам выключает запуск по расписанию,
+        # если 60 дней не было коммитов. Повторное включение через API
+        # сбрасывает этот счётчик, поэтому каждый запуск включает себя сам.
+        # Если шаг не сработает, запуск не станет красным: GitHub всё равно
+        # пришлёт письмо за неделю до выключения.
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow enable sync.yml --repo "$GITHUB_REPOSITORY"
